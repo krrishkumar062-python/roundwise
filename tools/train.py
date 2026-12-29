@@ -1,0 +1,129 @@
+"""Rebuild the tiny in-browser answer classifier. Run with Python + scikit-learn."""
+import json
+from pathlib import Path
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+
+# Short interview clauses labelled by the kind of information they convey.
+# These are illustrative training examples, never real candidate transcripts.
+corpus = {
+    "context": """During my internship the team had a tight deadline
+In my final year project we were asked to classify messages
+A client wanted a better way to manage sales
+My role was to lead a team in college
+We needed to fix a customer complaint
+One challenge was the lack of clean data
+For example during a group assignment
+The goal of my research was to assess demand
+The problem was a broken feature
+I worked on a personal project for a client
+At my last job a colleague disagreed with my approach
+Our team was struggling to meet the deadline
+When the service went down
+A student was having trouble with a lesson
+A customer told us the page was slow
+A real example from my experience
+In college I had to manage a conflict
+The task was to remove duplicates""",
+    "action": """I planned and implemented a solution
+First I would check the data
+I created a prototype to test the idea
+I developed an app from scratch
+I wrote the code for the backend
+I took responsibility for the reports
+I interviewed customers and identified common themes
+I compared both options
+I built a game with my friends
+I designed a short lesson
+I documented the incident
+I spoke to the customer and asked for details
+I changed the workflow to include a review
+I tried a different approach
+I tested a smaller version
+I ran a survey
+I would ask the manager for clarification
+I would start by reviewing the original records
+I used a dictionary to store keys
+I fixed a bug by checking the logs
+I separated training and validation data
+Then I would share the results with the team
+I organised a meeting with the client
+I analysed the data and presented it
+I implemented the new process
+My contribution was writing the tests""",
+    "reason": """I chose this because it was cheaper
+This was faster than doing it manually
+The main reason was the time constraint
+I prefer this approach since it is easier to explain
+The advantage is better reliability
+I would avoid that option due to cost
+The trade off is higher complexity
+We had limited time so I kept the solution simple
+It depends on the size of the input
+An alternative would have required more training
+Instead of waiting for approval I compared options
+We needed to avoid introducing errors
+That allowed us to keep the system stable
+My assumption is that users need a quick answer
+The downside is that it is harder to maintain
+I picked it over the alternative for its speed
+This matters because errors have a high cost""",
+    "outcome": """As a result sales increased
+The outcome was fewer complaints
+Our users confirmed that the problem was solved
+The client approved the final design
+We saved hours every week
+It reduced the waiting time
+It improved accuracy
+I learned how to communicate better
+The team delivered on time
+The project was successful and the client was happy
+Afterwards the error rate dropped
+We measured the change in revenue
+I would verify the result with a repeat test
+I would measure success by the number of returning customers
+User feedback showed the issue was resolved
+It helped the team finish early
+I would validate my answer against the original data
+The test passed and the bug disappeared
+I would compare the results with a baseline
+That taught me to ask questions earlier
+The metric I would track is retention""",
+    "other": """I am a student
+I am passionate about this role
+I work very hard
+I am good at coding
+I have a degree in computer science
+I want to learn new things
+I do not know
+I have no idea
+I love working with people
+I really like the company
+I want to become a developer
+My name is Kiran
+I am still studying
+I like learning Python
+I need a job
+It is interesting
+I think I can do it
+I have skills in this field
+My friends are helpful
+I care about the quality of the work
+I have three years of experience
+I want to improve myself
+I am a designer
+Thank you for the question
+I think that is important
+This is very difficult"""
+}
+x, y = zip(*[(line, label) for label, rows in corpus.items() for line in rows.splitlines()])
+v = TfidfVectorizer(token_pattern=r"[a-z0-9]+", ngram_range=(1,2), sublinear_tf=True)
+features=v.fit_transform(x)
+model=LogisticRegression(C=10, class_weight="balanced", max_iter=600).fit(features,y)
+def to_list(a):
+    return a.round(5).tolist()
+result={"labels":model.classes_.tolist(), "bias":to_list(model.intercept_),
+        "features":{k:to_list(row) for k,row in zip(v.get_feature_names_out(),__import__('numpy').column_stack((v.idf_, model.coef_.T)))}}
+dest=Path(__file__).resolve().parents[1]/'dist'/'weights.js'
+dest.write_text("// Generated by tools/train.py\nexport default "+json.dumps(result,separators=(',',':'))+";\n")
+print(len(x),"examples;",len(result["features"]),"features;",dest.stat().st_size,"bytes")
